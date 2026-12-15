@@ -1,0 +1,148 @@
+# --------------------------------------------------
+# Private project and mentorship documents
+# --------------------------------------------------
+/AGENTS.md
+/docs/PROGRESS.md
+/docs/private/
+/notes/
+
+# --------------------------------------------------
+# Python bytecode and caches
+# --------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --------------------------------------------------
+# Virtual environments
+# --------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+.conda/
+
+# --------------------------------------------------
+# Environment variables and credentials
+# --------------------------------------------------
+.env
+.env.*
+!.env.example
+
+secrets/
+credentials.json
+secrets.json
+*.pem
+*.key
+
+# --------------------------------------------------
+# Hugging Face, model and package caches
+# --------------------------------------------------
+.cache/
+.huggingface/
+huggingface_cache/
+hf_cache/
+.torch/
+unsloth_compiled_cache/
+
+# --------------------------------------------------
+# Datasets and local databases
+# --------------------------------------------------
+/data/
+
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# --------------------------------------------------
+# Model weights and serialized artifacts
+# --------------------------------------------------
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.gguf
+*.onnx
+*.pkl
+*.pickle
+*.joblib
+
+# --------------------------------------------------
+# Training artifacts and checkpoints
+# --------------------------------------------------
+/artifacts/
+/models/
+/checkpoints/
+/outputs/
+
+checkpoint-*/
+adapter_model.*
+
+# --------------------------------------------------
+# Experiment tracking and training logs
+# --------------------------------------------------
+/runs/
+/wandb/
+/mlruns/
+/logs/
+
+*.log
+events.out.tfevents.*
+
+# --------------------------------------------------
+# Jupyter notebooks
+# --------------------------------------------------
+.ipynb_checkpoints/
+
+# --------------------------------------------------
+# Testing, linting and coverage
+# --------------------------------------------------
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# --------------------------------------------------
+# Python packaging and build outputs
+# --------------------------------------------------
+build/
+dist/
+*.egg-info/
+*.egg
+
+# --------------------------------------------------
+# IDE and editor settings
+# --------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --------------------------------------------------
+# Operating system files
+# --------------------------------------------------
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# --------------------------------------------------
+# Temporary files
+# --------------------------------------------------
+/tmp/
+/temp/
+
+*.tmp
+*.temp
+*.bak
