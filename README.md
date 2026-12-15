@@ -10,8 +10,8 @@ The project aims to translate natural language questions into
 executable SQL queries and present their results through an
 interactive local application.
 
-> **Development status:** Early development — project planning
-> and repository initialization.
+> **Development status:** Development environment verified.
+> Model feasibility testing is the next milestone.
 
 ## Overview
 
@@ -269,8 +269,8 @@ hardware feasibility testing.
 
 | Phase | Milestone | Status |
 |---|---|---|
-| 0 | Project planning and repository initialization | In progress |
-| 1 | Environment and dependency setup | Planned |
+| 0 | Project planning and repository initialization | Complete |
+| 1 | Environment and dependency setup | Complete |
 | 2 | Model feasibility testing | Planned |
 | 3 | Dataset exploration | Planned |
 | 4 | Dataset preparation and tokenization | Planned |
@@ -285,14 +285,125 @@ hardware feasibility testing.
 See the [development roadmap](docs/ROADMAP.md) for detailed
 deliverables and acceptance criteria.
 
+## Installation
+
+The current development environment has been verified on
+Windows 11 using Python 3.12 and an NVIDIA RTX 4070 SUPER.
+
+### Prerequisites
+
+- Windows 11, 64-bit
+- Python 3.12
+- Git
+- NVIDIA GPU with a compatible NVIDIA driver
+- PowerShell
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/Ill1dan/QueryForge.git
+Set-Location QueryForge
+```
+
+### 2. Create a virtual environment
+
+```powershell
+py -3.12 -m venv .venv
+```
+
+### 3. Activate the project environment
+
+```powershell
+. .\scripts\activate.ps1
+```
+
+The activation script configures the virtual environment and
+project-local caches for pip, Hugging Face, PyTorch and Triton.
+
+Run the activation script whenever opening a new PowerShell
+session for this project.
+
+### 4. Install dependencies
+
+```powershell
+python -m pip install pip==26.3.1
+python -m pip install -r requirements.txt
+```
+
+### 5. Verify the installation
+
+```powershell
+python -m pip check
+python .\scripts\verify_gpu.py
+python .\scripts\verify_training_stack.py
+python .\scripts\verify_quantization.py
+```
+
+These scripts verify the development environment without
+requiring a pretrained model or dataset download.
+
+## Verified Development Environment
+
+| Component | Version or Specification |
+|---|---|
+| Operating system | Windows 11 Pro |
+| GPU | NVIDIA GeForce RTX 4070 SUPER |
+| GPU memory | 12 GB |
+| Compute capability | 8.9 |
+| System memory | 32 GB |
+| Python | 3.12.10 |
+| PyTorch | 2.11.0+cu128 |
+| PyTorch CUDA build | 12.8 |
+| Transformers | 5.18.0 |
+| Unsloth | 2026.12.9 |
+| PEFT | 0.22.0 |
+| TRL | 1.19.0 |
+| Accelerate | 1.16.0 |
+| Bitsandbytes | 0.51.0 |
+| Triton Windows | 3.6.0.post26 |
+
+## Environment Verification
+
+| Test | Result |
+|---|---|
+| CUDA availability | Passed |
+| FP32 matrix multiplication | Passed |
+| Native BF16 computation | Passed |
+| Training library imports | Passed |
+| NF4 quantization | Passed |
+| Double quantization | Passed |
+| Quantized forward propagation | Passed |
+| Gradient propagation through frozen weights | Passed |
+| Triton kernel compilation and execution | Passed |
+| Clean virtual environment reproduction | Passed |
+
+The dependency environment was recreated in a separate virtual
+environment on the same Windows host. All 88 pinned packages
+matched the original installation, and all three diagnostic
+scripts completed successfully.
+
+### Known Environment Limitations
+
+Unsloth reported an xFormers compatibility issue with the
+current PyTorch build and selected PyTorch attention as its
+fallback.
+
+The effect of this fallback on model training, memory consumption
+and inference performance remains to be evaluated.
+
+Full model feasibility testing is scheduled for Phase 2.
+
 ## Reproducibility
 
-The project will document dependency versions, model identifiers,
-training configurations, dataset splits, hardware specifications
-and evaluation procedures.
+The project uses pinned dependency versions, isolated Python
+environments and reusable verification scripts.
 
-Experimental results will be saved in structured formats alongside
-selected visualizations and analysis.
+Future experiments will document model identifiers, dataset
+splits, random seeds, training configurations, hardware
+conditions and evaluation procedures.
 
-Installation instructions, benchmark results and application
-screenshots will be added as development progresses.
+Experimental measurements will be saved in structured formats
+alongside selected visualizations and analysis.
+
+Downloaded datasets, model weights, training checkpoints and
+local caches are excluded from version control.
