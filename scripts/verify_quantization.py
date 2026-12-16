@@ -4,6 +4,7 @@ import bitsandbytes as bnb
 import torch
 import triton
 import triton.language as tl
+from bitsandbytes.functional import QuantState
 
 
 @triton.jit
@@ -32,10 +33,10 @@ def verify_quantization() -> None:
     layer.requires_grad_(False)
     layer = layer.to("cuda")
 
-    quant_state = layer.weight.quant_state
+    quant_state = getattr(layer.weight, "quant_state", None)
 
-    if quant_state is None:
-        raise RuntimeError("Weight quantization failed.")
+    if not isinstance(quant_state, QuantState):
+        raise RuntimeError("Missing or invalid weight quantization state.")
 
     if quant_state.quant_type != "nf4":
         raise RuntimeError("NF4 quantization was not applied.")

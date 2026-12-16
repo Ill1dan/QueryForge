@@ -2,16 +2,55 @@
 
 **Parameter-Efficient Text-to-SQL Generation with Qwen3**
 
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.11-EE4C2C?logo=pytorch&logoColor=white)
+![CUDA](https://img.shields.io/badge/CUDA-12.8-76B900?logo=nvidia&logoColor=white)
+![Model](https://img.shields.io/badge/Model-Qwen3--14B-6C5CE7)
+![Fine-Tuning](https://img.shields.io/badge/Fine--Tuning-QLoRA-8E44AD)
+![Status](https://img.shields.io/badge/Status-In%20Development-orange)
+
 QueryForge is a local, schema-aware Text-to-SQL project that
-investigates how QLoRA fine-tuning affects the execution accuracy
-and computational efficiency of quantized large language models.
+investigates how parameter-efficient fine-tuning affects SQL
+generation accuracy and computational efficiency.
 
-The project aims to translate natural language questions into
-executable SQL queries and present their results through an
-interactive local application.
+The project uses a 4-bit quantized Qwen3-14B model to generate
+SQLite queries from natural language questions and relational
+database schemas.
 
-> **Development status:** Development environment verified.
-> Model feasibility testing is the next milestone.
+The final application will validate generated SQL, execute safe
+read-only queries and present results through an interactive
+local interface.
+
+> **Development status:** Model feasibility verified on a
+> 12 GB consumer GPU. Spider dataset exploration is the next
+> development milestone.
+
+[Feasibility Report](docs/MODEL_FEASIBILITY.md) ·
+[Development Roadmap](docs/ROADMAP.md) ·
+[Installation](#installation) ·
+[Reproducibility](#reproducibility)
+
+## Key Results
+
+| Metric | Verified Result |
+|---|---:|
+| Base model | Qwen3-14B |
+| Quantization | 4-bit NF4 |
+| GPU | RTX 4070 SUPER 12 GB |
+| Total parameters including adapters | 14,778,792,960 |
+| Trainable parameters | 10,485,760 |
+| Trainable parameter percentage | 0.0710% |
+| LoRA adapter weight storage | 40.00 MiB |
+| Maximum tested training sequence | 1,024 tokens |
+| Effective batch size | 16 |
+| Peak training allocation at 1,024 tokens | 10,455.91 MiB |
+| Post-training SQL generation | Successful |
+
+These results come from controlled hardware feasibility
+experiments using synthetic Text-to-SQL examples.
+
+Spider execution accuracy and fine-tuning improvements remain
+to be evaluated.
 
 ## Overview
 
@@ -35,32 +74,58 @@ database-aware evaluation and local application development.
 
 ## Example
 
-The following example illustrates the intended behavior.
+The following SQL was generated locally by the quantized
+Qwen3-14B model during a zero-shot inference experiment.
 
-**Database schema**
-
-```text
-customers(id, name, country)
-orders(id, customer_id, total)
-```
-
-**Question**
-
-> Which five customers have spent the most money?
-
-**Expected SQL**
+### Database Schema
 
 ```sql
-SELECT
-    c.name,
-    SUM(o.total) AS total_spending
-FROM customers AS c
-JOIN orders AS o
-    ON c.id = o.customer_id
-GROUP BY c.id, c.name
-ORDER BY total_spending DESC
-LIMIT 5;
+CREATE TABLE departments (
+    department_id INTEGER PRIMARY KEY,
+    department_name TEXT NOT NULL
+);
+
+CREATE TABLE employees (
+    employee_id INTEGER PRIMARY KEY,
+    employee_name TEXT NOT NULL,
+    salary REAL NOT NULL,
+    department_id INTEGER,
+    FOREIGN KEY (department_id)
+        REFERENCES departments(department_id)
+);
 ```
+
+### Natural Language Question
+
+> List the names and salaries of employees who work in the
+> Engineering department and earn more than 50000, ordered
+> by salary from highest to lowest.
+
+### Generated SQL
+
+```sql
+SELECT e.employee_name, e.salary
+FROM employees e
+JOIN departments d ON e.department_id = d.department_id
+WHERE d.department_name = 'Engineering' AND e.salary > 50000
+ORDER BY e.salary DESC;
+```
+
+### Inference Measurements
+
+| Metric | Result |
+|---|---:|
+| Input tokens | 186 |
+| Generated tokens | 50 |
+| Generation latency | 2.468 s |
+| Generation throughput | 20.26 tokens/s |
+| Peak allocated GPU memory | 9,846.29 MiB |
+
+The generated query was manually verified against the schema
+and question. Execution-based evaluation will be performed
+using Spider databases.
+
+Measurements represent a single warmed inference run.
 
 ## Planned System Architecture
 
@@ -68,10 +133,10 @@ LIMIT 5;
 flowchart TD
     A["Spider 1.0 Dataset<br/>Questions, SQL targets and schemas"]
     B["Data Processing Pipeline<br/>Schema serialization and tokenization"]
-    C["Qwen3<br/>4-bit quantized base model"]
+    C["Qwen3-14B<br/>4-bit NF4 · Frozen base weights"]
 
     D["Pretrained Baseline<br/>Zero-shot SQL generation"]
-    E["QLoRA Fine-Tuning<br/>Trainable LoRA adapters"]
+    E["QLoRA Fine-Tuning<br/>Rank 8 · Attention adapters"]
 
     F["Evaluation and Benchmarking<br/>Accuracy, latency and memory"]
 
@@ -137,16 +202,40 @@ separated to prevent database-level leakage.
 
 ## Model Selection
 
+Qwen3-14B was selected following local inference and QLoRA
+training feasibility experiments on an NVIDIA RTX 4070 SUPER.
+
 | Model | Role | Status |
 |---|---|---|
-| Qwen3-14B | Primary candidate | Feasibility testing pending |
-| Qwen3-8B | Fallback candidate | Pending |
+| Qwen3-14B | Primary experimental model | Selected |
+| Qwen3-8B | Hardware fallback | Available if required |
 
-Model selection will depend on measured GPU memory consumption,
-inference performance and training stability.
+### Selected Checkpoint
 
-Feasibility testing will include forward passes, backward
-propagation, optimizer updates and evaluation.
+| Property | Configuration |
+|---|---|
+| Repository | `unsloth/Qwen3-14B-bnb-4bit` |
+| Architecture | Qwen3ForCausalLM |
+| Transformer layers | 40 |
+| Hidden dimension | 5,120 |
+| Intermediate dimension | 17,408 |
+| Attention heads | 40 |
+| Key-value heads | 8 |
+| Attention mechanism | Grouped Query Attention |
+| Quantized linear layers | 280 |
+| Quantization | NF4 with double quantization |
+| Compute precision | BF16 |
+| Local model cache | 9.262 GiB |
+
+The checkpoint revision is pinned to ensure consistent model
+weights and tokenizer configuration across experiments.
+
+Both the pretrained baseline and fine-tuned model will use
+the same quantized base checkpoint.
+
+See the [model feasibility report](docs/MODEL_FEASIBILITY.md)
+for checkpoint details, architecture inspection and model
+selection rationale.
 
 ### Model Resources
 
@@ -156,38 +245,132 @@ propagation, optimizer updates and evaluation.
 
 ## Training Methodology
 
-QueryForge will use Quantized Low-Rank Adaptation (QLoRA) for
+QueryForge uses Quantized Low-Rank Adaptation (QLoRA) for
 parameter-efficient supervised fine-tuning.
 
-The pretrained model weights will remain frozen in a quantized
-representation while lightweight LoRA adapters learn the
-task-specific updates.
+The pretrained model remains frozen in a 4-bit NF4
+representation while trainable low-rank matrices adapt
+the attention projections.
+
+For a frozen weight matrix W, standard LoRA applies the update
+
+$$
+W' = W + \frac{\alpha}{r}BA
+$$
+
+where A and B are trainable low-rank matrices, r is the
+adapter rank and alpha controls the scaling of the update.
+
+### Adapter Selection
+
+Three rank-8 adapter configurations were compared using the
+measured dimensions of the model's linear projections.
+
+| Target Modules | Trainable Parameters | FP32 Weight Storage |
+|---|---:|---:|
+| Query and value | 5,242,880 | 20.00 MiB |
+| All attention projections | 10,485,760 | 40.00 MiB |
+| Attention and MLP projections | 32,112,640 | 122.50 MiB |
+
+All four attention projections were selected for the initial
+experiments to balance adaptation capacity and GPU memory usage.
 
 ### Initial Training Configuration
 
-| Hyperparameter | Planned Value |
+| Hyperparameter | Value |
 |---|---|
+| Base model | Qwen3-14B |
 | Quantization | 4-bit NF4 |
 | Double quantization | Enabled |
 | Compute precision | BF16 |
+| Adapter precision | FP32 |
 | LoRA rank | 8 |
 | LoRA alpha | 16 |
 | LoRA dropout | 0 |
-| Batch size | 1 |
+| Target modules | q_proj, k_proj, v_proj, o_proj |
+| Physical batch size | 1 |
 | Gradient accumulation steps | 16 |
 | Effective batch size | 16 |
 | Initial sequence length | 512 |
-| Target sequence length | 1024 |
+| Extended sequence length tested | 1,024 |
 | Learning rate | 2e-4 |
+| Weight decay | 0.01 |
 | Optimizer | AdamW 8-bit |
 | Gradient checkpointing | Enabled |
-| Epochs | 1–2 |
+| Planned epochs | 1–2 |
 | Random seed | 42 |
 | Thinking mode | Disabled |
 
-These configurations are provisional and will be adjusted
-according to dataset characteristics, hardware feasibility
+Training hyperparameters remain subject to dataset analysis
 and validation performance.
+
+### Supervised Learning
+
+Training examples combine database schemas, natural language
+questions and reference SQL queries using the Qwen3 chat
+template.
+
+Response-only loss masking excludes prompt tokens from the
+training loss while preserving attention over the complete
+input sequence.
+
+Reference SQL tokens and the end-of-sequence token contribute
+to the supervised loss.
+
+## Hardware Feasibility Results
+
+Local experiments verified model loading, forward propagation,
+backpropagation, repeated optimizer updates, gradient
+accumulation and post-training generation.
+
+### GPU Memory Consumption
+
+| Experiment | Peak Allocated VRAM |
+|---|---:|
+| Quantized model loading | 9,509.40 MiB |
+| LoRA initialization | 9,549.48 MiB |
+| General text generation | 9,634.25 MiB |
+| Zero-shot SQL generation | 9,846.29 MiB |
+| Training forward and backward pass | 9,909.58 MiB |
+| 241-token training | 9,930.38 MiB |
+| 512-token training | 10,074.80 MiB |
+| 512-token training with accumulation | 10,114.80 MiB |
+| 1,024-token training with accumulation | 10,455.91 MiB |
+
+GPU allocations are measured using the PyTorch CUDA memory
+allocator. Overall device usage also includes CUDA overhead
+and other applications.
+
+### Sequence-Length Comparison
+
+| Metric | 512 Tokens | 1,024 Tokens |
+|---|---:|---:|
+| Gradient accumulation | 16 | 16 |
+| Effective batch size | 16 | 16 |
+| Peak allocated VRAM | 10,114.80 MiB | 10,455.91 MiB |
+| Peak reserved VRAM | 10,368 MiB | 10,718 MiB |
+| Retained allocation | 9,602.31 MiB | 9,602.32 MiB |
+| Mean warmed optimizer update | 13.528 s | 23.520 s |
+| Completed optimizer updates | 3/3 | 3/3 |
+
+The 512-token configuration was selected as the initial
+training budget because it provides greater GPU memory
+headroom.
+
+The 1,024-token configuration completed all feasibility
+experiments with limited remaining device memory.
+
+### Experimental Scope
+
+The feasibility experiments used synthetic examples to
+verify computational correctness and hardware compatibility.
+Training durations include diagnostic operations.
+
+Dataset-level accuracy, generalization, extended training
+stability and fine-tuning improvements remain open
+experimental questions.
+
+[Read the complete model feasibility report](docs/MODEL_FEASIBILITY.md)
 
 ## Experimental Design
 
@@ -196,8 +379,8 @@ same selected base model.
 
 | Configuration | Pretrained Baseline | QLoRA Fine-Tuned |
 |---|---|---|
-| Base model | Qwen3 | Same Qwen3 model |
-| Quantization | 4-bit | 4-bit |
+| Base model | Qwen3-14B | Qwen3-14B |
+| Quantization | 4-bit NF4 | 4-bit NF4 |
 | Adaptation | None | LoRA adapters |
 | Training | None | Supervised fine-tuning |
 | Thinking mode | Disabled | Disabled |
@@ -234,7 +417,10 @@ Execution accuracy will serve as the primary evaluation metric.
 - Generation throughput in tokens per second
 - LoRA adapter storage size
 
-## Planned Technology Stack
+## Technology Stack
+
+The project combines the following technologies across its
+implemented and planned development phases.
 
 | Category | Technologies |
 |---|---|
@@ -253,7 +439,7 @@ Execution accuracy will serve as the primary evaluation metric.
 | Testing | Pytest |
 | Version control | Git, GitHub |
 
-## Target Hardware
+## Development Hardware
 
 | Component | Specification |
 |---|---|
@@ -262,8 +448,24 @@ Execution accuracy will serve as the primary evaluation metric.
 | System memory | 32 GB |
 | Host operating system | Windows |
 
-Training and inference requirements will be documented after
-hardware feasibility testing.
+All model feasibility experiments were conducted locally
+using this hardware configuration.
+
+| Resource Measurement | Result |
+|---|---:|
+| Maximum tested training sequence | 1,024 tokens |
+| Peak allocated training VRAM | 10,455.91 MiB |
+| Peak reserved training VRAM | 10,718.00 MiB |
+| Peak process working set | 5,482.61 MiB |
+| Peak sampled system RAM | 14.88 GiB |
+| Model cache storage | 9.262 GiB |
+
+The process working set was measured during a 1,024-token
+experiment. System-wide RAM usage was sampled separately
+during a 512-token experiment.
+
+The model was explicitly assigned to GPU 0 without configured
+CPU or disk model offloading.
 
 ## Development Roadmap
 
@@ -271,7 +473,7 @@ hardware feasibility testing.
 |---|---|---|
 | 0 | Project planning and repository initialization | Complete |
 | 1 | Environment and dependency setup | Complete |
-| 2 | Model feasibility testing | Planned |
+| 2 | Model feasibility testing | Verified |
 | 3 | Dataset exploration | Planned |
 | 4 | Dataset preparation and tokenization | Planned |
 | 5 | Pretrained baseline evaluation | Planned |
@@ -342,6 +544,56 @@ python .\scripts\verify_quantization.py
 These scripts verify the development environment without
 requiring a pretrained model or dataset download.
 
+
+### 6. Download the Quantized Model
+
+```powershell
+python .\scripts\download_model.py
+```
+
+The script downloads a pinned Qwen3-14B checkpoint and verifies
+the Safetensors shard structure.
+
+The measured local model cache occupies approximately 9.26 GiB.
+Additional disk space is required for the Python environment,
+temporary files and compilation caches.
+
+### 7. Verify Model Loading
+
+```powershell
+python .\scripts\inspect_qwen.py
+python .\scripts\load_model.py
+```
+
+### 8. Generate SQL
+
+```powershell
+python .\scripts\verify_inference.py --sql
+```
+
+This command runs a synthetic Text-to-SQL example using
+the locally cached model.
+
+### 9. Verify QLoRA Training
+
+```powershell
+python .\scripts\inspect_lora_targets.py
+python .\scripts\verify_lora.py
+python .\scripts\verify_backward.py
+```
+
+Run a complete training and evaluation smoke test:
+
+```powershell
+python .\scripts\verify_optimizer.py --sequence-length 512 --gradient-accumulation 16 --evaluate
+```
+
+The verification script performs three optimizer updates and
+generates SQL using the updated adapters.
+
+The synthetic training adapters are discarded when the
+process exits.
+
 ## Verified Development Environment
 
 | Component | Version or Specification |
@@ -384,26 +636,61 @@ scripts completed successfully.
 
 ### Known Environment Limitations
 
-Unsloth reported an xFormers compatibility issue with the
-current PyTorch build and selected PyTorch attention as its
-fallback.
+- Unsloth uses PyTorch attention because xFormers failed to
+  load with the installed PyTorch build.
+- The Windows environment reports a multiprocessing
+  redirection limitation during initialization.
+- Training with 1,024 active tokens leaves limited GPU memory
+  headroom on the tested 12 GB GPU.
+- Initial training iterations may incur additional kernel
+  compilation and initialization overhead.
+- Extended training stability on real Spider examples
+  remains to be evaluated.
 
-The effect of this fallback on model training, memory consumption
-and inference performance remains to be evaluated.
-
-Full model feasibility testing is scheduled for Phase 2.
+The verified inference and training smoke tests completed
+successfully under these conditions.
 
 ## Reproducibility
 
-The project uses pinned dependency versions, isolated Python
-environments and reusable verification scripts.
+QueryForge uses pinned dependencies, an isolated virtual
+environment and a fixed model checkpoint revision.
 
-Future experiments will document model identifiers, dataset
-splits, random seeds, training configurations, hardware
-conditions and evaluation procedures.
+### Pinned Model
 
-Experimental measurements will be saved in structured formats
-alongside selected visualizations and analysis.
+```text
+unsloth/Qwen3-14B-bnb-4bit
+```
 
-Downloaded datasets, model weights, training checkpoints and
-local caches are excluded from version control.
+### Checkpoint Revision
+
+```text
+b455922269e4678c84f854fe38a6993d73614a1e
+```
+
+### Reproducibility Measures
+
+- Pinned Python dependency versions.
+- Project-local model and compilation caches.
+- Explicit model checkpoint revision.
+- Fixed random seed for adapter initialization.
+- Verified GPU and quantization configuration.
+- Consistent non-thinking chat templates.
+- Deterministic decoding for controlled generation.
+- Reusable hardware and training verification scripts.
+- CUDA synchronization for timing measurements.
+
+Future experiments will record dataset splits, training
+configurations, evaluation metrics and benchmark results
+in structured formats.
+
+Downloaded datasets, model weights, adapter checkpoints,
+environment credentials and temporary training outputs
+are excluded from version control.
+
+## Documentation
+
+| Document | Description |
+|---|---|
+| [Development Roadmap](docs/ROADMAP.md) | Development phases and acceptance criteria |
+| [Model Feasibility Report](docs/MODEL_FEASIBILITY.md) | Hardware experiments, model selection and memory measurements |
+| [Changelog](CHANGELOG.md) | Version history and notable project changes |

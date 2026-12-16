@@ -26,6 +26,9 @@ $env:TORCHINDUCTOR_CACHE_DIR = Join-Path $cacheRoot "torchinductor"
 $env:TEMP = Join-Path $cacheRoot "temp"
 $env:TMP = $env:TEMP
 
+# Preserve the 4-bit base model during QLoRA training.
+$env:UNSLOTH_LORA_BASE_INT8_FROM_4BIT = "0"
+
 # Create directories if they do not already exist.
 $cacheDirectories = @(
     $env:PIP_CACHE_DIR

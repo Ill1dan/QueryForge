@@ -1,0 +1,22 @@
+[project]
+name = "queryforge"
+version = "0.1.0"
+description = "Parameter-efficient Text-to-SQL generation with Qwen3 and QLoRA"
+readme = "README.md"
+requires-python = ">=3.12"
+
+keywords = [
+    "text-to-sql",
+    "natural-language-processing",
+    "large-language-models",
+    "qwen3",
+    "qlora",
+    "parameter-efficient-fine-tuning",
+    "quantization",
+    "sqlite",
+]
+
+[project.urls]
+Homepage = "https://github.com/Ill1dan/QueryForge"
+Repository = "https://github.com/Ill1dan/QueryForge"
+Issues = "https://github.com/Ill1dan/QueryForge/issues"
